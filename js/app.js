@@ -7,7 +7,7 @@ import { sealWithPassword, openWithPassword } from './crypto.js';
 import { Vault, hasVault, wipe, requestPersistence, EMPTY_DATA } from './store.js';
 import { chartSVG } from './chart.js';
 
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const root = document.getElementById('app');
 const printRoot = document.getElementById('print-root');
 
@@ -21,6 +21,7 @@ const ICON = {
   more: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  share: '<path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
 };
 const icon = (name, size = 24, extra = '') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICON[name]}</svg>`;
 
@@ -428,6 +429,12 @@ function viewSheet() {
         <button class="btn" type="submit">Backup erstellen und teilen</button>
       </form>
       <p class="form-error" role="alert"></p>`;
+  } else if (s.type === 'backup-ready') {
+    inner = `<h2>Backup ist bereit</h2>
+      <p class="muted">Die Datei <strong>${escapeHTML(s.name)}</strong> ist verschlüsselt. Tippe auf „Teilen“ und wähle im Menü <strong>Drive</strong>. Siehst du Drive nicht, wische in der App-Reihe nach rechts auf „Mehr“, oder wähle „In Dateien sichern“ und dort Google Drive.</p>
+      <button class="btn" data-action="share-backup">${icon('share', 20)} Teilen, z. B. in Google Drive</button>
+      <button class="btn btn-ghost" data-action="file-backup">Stattdessen als Datei speichern</button>
+      <p class="fine">Drive erscheint nur, wenn die Google-Drive-App auf dem iPhone installiert ist.</p>`;
   } else if (s.type === 'restore') {
     inner = `<h2>Backup wiederherstellen</h2>
       <p class="muted">Datei: ${escapeHTML(s.fileName)}. Die Messungen werden zu den vorhandenen hinzugefügt, doppelte übersprungen.</p>
@@ -569,13 +576,23 @@ async function doBackup(pw) {
     app: 'mein-blutdruck', type: 'backup', v: 1, created: new Date().toISOString(),
   });
   const name = `blutdruck-backup-${toTs(new Date()).slice(0, 10)}.json`;
-  const res = await shareOrDownload(name, JSON.stringify(sealed), 'application/json');
-  if (res === 'aborted') { toast('Backup abgebrochen.'); return; }
+  // Das Verschlüsseln dauert etwas. iOS erlaubt das Teilen-Menü aber nur direkt nach
+  // einem Tippen. Deshalb gibt es einen zweiten Schritt mit eigenem Knopf.
+  state.sheet = { type: 'backup-ready', name, content: JSON.stringify(sealed) };
+  render();
+}
+
+async function finishBackup(how) {
+  const { name, content } = state.sheet;
+  let res;
+  if (how === 'file') { download(name, content, 'application/json'); res = 'downloaded'; }
+  else res = await shareOrDownload(name, content, 'application/json');
+  if (res === 'aborted') { toast('Teilen abgebrochen. Du kannst es erneut versuchen.'); return; }
   state.data.settings.lastBackup = Date.now();
   await persist();
   state.sheet = null;
   render();
-  toast(res === 'shared' ? 'Backup erstellt. Wähle im Teilen-Menü Google Drive.' : 'Backup-Datei wurde heruntergeladen.');
+  toast(res === 'shared' ? 'Backup geteilt.' : 'Backup-Datei gespeichert.');
 }
 
 async function startRestore() {
@@ -649,6 +666,8 @@ root.addEventListener('click', async (e) => {
   }
   else if (a === 'report') buildReport(Number(t.dataset.days));
   else if (a === 'backup') { state.sheet = { type: 'backup' }; render(); }
+  else if (a === 'share-backup') finishBackup('share');
+  else if (a === 'file-backup') finishBackup('file');
   else if (a === 'restore-backup') startRestore();
   else if (a === 'import-csv') doImportCSV();
   else if (a === 'export-csv') {
