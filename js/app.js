@@ -7,7 +7,7 @@ import { sealWithPassword, openWithPassword } from './crypto.js';
 import { Vault, hasVault, wipe, requestPersistence, EMPTY_DATA } from './store.js';
 import { chartSVG } from './chart.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const root = document.getElementById('app');
 const printRoot = document.getElementById('print-root');
 
@@ -173,6 +173,9 @@ function viewApp() {
 </div>`;
 }
 
+// Hält „Hypertonie Grad 1“ beim Umbruch zusammen.
+const nb = (t) => t.replace(/Hypertonie Grad (\d)/, 'Hypertonie\u00a0Grad\u00a0$1');
+
 function pill(cat) {
   return `<span class="pill" style="--c:${cat.color}">${cat.label}</span>`;
 }
@@ -210,11 +213,10 @@ function viewHome() {
     <section class="tile tint-a"><div class="eyebrow">Im Ziel · 30 Tage</div><div class="num tile-val">${share == null ? '–' : share + ' %'}</div></section>
     <section class="tile tint-a"><div class="eyebrow">Messungen</div><div class="num tile-val">${all.length}</div></section>
   </div>
-  <button class="card last" data-open="${last.id}">
-    <span class="dot" style="--c:${lc.color}"></span>
-    <span class="last-main"><span class="eyebrow">Letzte Messung · ${fmtWhen(last.ts)}</span>
-    <span class="num last-val">${last.sys}/${last.dia}${last.pulse ? ` <small>Puls ${last.pulse}</small>` : ''}</span></span>
-    <span class="last-cat" style="color:${lc.color}">${diagnosis(last.sys, last.dia).title}</span>
+  <button class="card last" data-open="${last.id}" style="--c:${lc.color}">
+    <span class="last-head"><span class="eyebrow">Letzte Messung</span><span class="last-when">${fmtWhen(last.ts)}</span></span>
+    <span class="last-row"><span class="num last-val">${last.sys}/${last.dia}</span>${last.pulse ? `<span class="last-pulse">Puls ${last.pulse}</span>` : ''}<span class="last-chev" aria-hidden="true">›</span></span>
+    <span class="last-dg"><span class="dot"></span>${nb(diagnosis(last.sys, last.dia).title)}</span>
   </button>
   <button class="btn" data-tab="add">${icon('add', 20)} Messung erfassen</button>
   ${backupDue ? `<button class="card notice" data-action="backup"><strong>Backup fällig.</strong> ${lb ? 'Dein letztes Backup ist älter als 7 Tage.' : 'Du hast noch kein Backup.'} Jetzt sichern</button>` : ''}
@@ -285,7 +287,7 @@ function viewTrend() {
     return `<li><button class="list-row" data-open="${r.id}">
       <span class="dot" style="--c:${dg.cat.color}" aria-label="Ampel ${AMPEL[dg.ampel]}"></span>
       <span class="lr-main"><span class="num lr-val">${r.sys}/${r.dia}${r.pulse ? ` <small>Puls ${r.pulse}</small>` : ''}</span>
-      <span class="lr-dg" style="color:${dg.cat.color}">${dg.title}</span></span>
+      <span class="lr-dg" style="color:${dg.cat.color}">${nb(dg.title)}</span></span>
       <span class="lr-when">${fmtWhen(r.ts).replace(' · ', '<br>')}${r.irregular ? ' <span class="badge" title="Unregelmäßiger Herzschlag">UH</span>' : ''}</span>
     </button></li>`;
   }).join('');

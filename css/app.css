@@ -69,11 +69,16 @@ p { margin: 0; line-height: 1.5; }
 .tile.tint { background: var(--tint); } .tile.tint .eyebrow { color: var(--deep); }
 .tile.tint-a { background: var(--tint-a); } .tile.tint-a .eyebrow { color: var(--deep-a); }
 .tile-val { font-size: 24px; }
-.last { display: flex; align-items: center; gap: 12px; }
-.last-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.last-val { font-size: 20px; }
-.last-val small, .prev-val small { font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--muted); }
-.last-cat { font-size: 14px; font-weight: 700; }
+.last { display: flex; flex-direction: column; gap: 6px; }
+.last-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.last-when { font-size: 13.5px; color: var(--muted); }
+.last-row { display: flex; align-items: baseline; gap: 10px; }
+.last-val { font-size: 34px; line-height: 1.1; }
+.last-pulse { font-size: 15px; color: var(--muted); flex: 1; }
+.last-chev { font-size: 26px; color: var(--muted); line-height: 1; align-self: center; }
+.last-dg { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 12px; border-radius: 12px; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--surface)); }
+.last-dg .dot { background: var(--c); }
+.prev-val small { font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--muted); }
 .dot { width: 12px; height: 12px; border-radius: 999px; background: var(--c); flex: none; }
 .notice { border-left: 0; background: var(--tint-a); color: var(--ink); font-size: 14px; line-height: 1.5; }
 .alert { background: color-mix(in srgb, var(--st-crisis) 12%, var(--surface)); border: 2px solid var(--st-crisis); border-radius: var(--radius); padding: 14px; font-size: 15px; line-height: 1.5; }
