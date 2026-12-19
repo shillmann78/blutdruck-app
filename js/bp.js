@@ -21,6 +21,40 @@ export function classify(sys, dia) {
   return CATEGORIES.normal;
 }
 
+// Ausführliche Einschätzung einer Einzelmessung mit Ampel.
+// Ampel und Grenzen: ESC 2024, Heimmessung (normal < 120/70, erhöht bis 134/84, Hypertonie ab 135/85).
+// Typ (isoliert systolisch / isoliert diastolisch) und Grad: ESH 2023, Grad 2 ab 160/100, Grad 3 ab 180/110.
+// Grad 1 beginnt zu Hause schon bei 135/85 statt 140/90 in der Praxis.
+export const AMPEL = { red: 'rot', yellow: 'gelb', green: 'grün', blue: 'blau' };
+
+export function diagnosis(sys, dia) {
+  const cat = classify(sys, dia);
+  if (cat.key === 'low') return { cat, ampel: 'blue', title: 'Niedriger Blutdruck', detail: 'Nur bei Schwindel oder Schwäche relevant.' };
+  if (cat.key === 'normal') return { cat, ampel: 'green', title: 'Normal', detail: 'Unter 120/70, nicht erhöht.' };
+  if (cat.key === 'elevated') {
+    const which = sys >= 120 && dia >= 70 ? 'Ober- und Unterwert' : sys >= 120 ? 'Oberwert' : 'Unterwert';
+    return { cat, ampel: 'yellow', title: 'Erhöhter Blutdruck', detail: `${which} über dem Idealbereich, aber unter 135/85.` };
+  }
+  const sysH = sys >= 135;
+  const diaH = dia >= 85;
+  const type = sysH && diaH ? 'Hypertonie' : sysH ? 'Isolierte systolische Hypertonie' : 'Isolierte diastolische Hypertonie';
+  const grade = (sysH && sys >= 180) || (diaH && dia >= 110) ? 3 : (sysH && sys >= 160) || (diaH && dia >= 100) ? 2 : 1;
+  const why = [sysH && `Oberwert ${sys} ab 135`, diaH && `Unterwert ${dia} ab 85`].filter(Boolean).join(', ');
+  const detail = grade === 3
+    ? 'Nach 5 Minuten Ruhe nachmessen. Bei Brustschmerz, Atemnot, Sehstörung oder Lähmung sofort 112 anrufen.'
+    : `${why}${!sysH ? ', Oberwert unauffällig' : ''}${!diaH ? ', Unterwert unauffällig' : ''}.`;
+  return { cat, ampel: 'red', grade, title: `${type} Grad ${grade}`, type, detail };
+}
+
+// Anteil der Ampelfarben in Prozent.
+export function distribution(readings) {
+  const out = { green: 0, yellow: 0, red: 0, blue: 0, n: readings.length };
+  if (!readings.length) return out;
+  for (const r of readings) out[diagnosis(r.sys, r.dia).ampel]++;
+  for (const k of ['green', 'yellow', 'red', 'blue']) out[k] = Math.round((out[k] / readings.length) * 100);
+  return out;
+}
+
 export function reason(sys, dia) {
   if (sys >= 180 || dia >= 110) {
     return 'Nach 5 Minuten Ruhe nachmessen. Bei Brustschmerz, Atemnot, Sehstörung oder Lähmung sofort 112 anrufen.';

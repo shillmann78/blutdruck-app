@@ -1,5 +1,5 @@
 import {
-  classify, reason, pulseNote, pulsePressure, meanArterialPressure, sevenDay, assessmentText,
+  classify, reason, diagnosis, distribution, AMPEL, pulseNote, pulsePressure, meanArterialPressure, sevenDay, assessmentText,
   inRange, mean, partOfDay, shareInTarget, seriesMean, validate, parseTs, toTs,
 } from './bp.js';
 import { importCSV, mergeReadings, exportCSV } from './csv.js';
@@ -7,7 +7,7 @@ import { sealWithPassword, openWithPassword } from './crypto.js';
 import { Vault, hasVault, wipe, requestPersistence, EMPTY_DATA } from './store.js';
 import { chartSVG } from './chart.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const root = document.getElementById('app');
 const printRoot = document.getElementById('print-root');
 
@@ -214,7 +214,7 @@ function viewHome() {
     <span class="dot" style="--c:${lc.color}"></span>
     <span class="last-main"><span class="eyebrow">Letzte Messung · ${fmtWhen(last.ts)}</span>
     <span class="num last-val">${last.sys}/${last.dia}${last.pulse ? ` <small>Puls ${last.pulse}</small>` : ''}</span></span>
-    <span class="last-cat" style="color:${lc.color}">${lc.label}</span>
+    <span class="last-cat" style="color:${lc.color}">${diagnosis(last.sys, last.dia).title}</span>
   </button>
   <button class="btn" data-tab="add">${icon('add', 20)} Messung erfassen</button>
   ${backupDue ? `<button class="card notice" data-action="backup"><strong>Backup fällig.</strong> ${lb ? 'Dein letztes Backup ist älter als 7 Tage.' : 'Du hast noch kein Backup.'} Jetzt sichern</button>` : ''}
@@ -231,11 +231,12 @@ function viewPreview() {
   if (!m) return '';
   const errs = validate(m.sys, m.dia, m.pulse);
   if (errs.length) return `<div class="preview warn">${errs.map(escapeHTML).join('<br>')}</div>`;
-  const c = classify(m.sys, m.dia);
+  const dg = diagnosis(m.sys, m.dia);
+  const c = dg.cat;
   const pn = pulseNote(m.pulse);
   return `<div class="preview" style="--c:${c.color}">
     <div><div class="eyebrow">${m.n > 1 ? `Mittel aus ${m.n}` : 'Wird gespeichert'}</div><div class="num prev-val">${m.sys}/${m.dia}${m.pulse ? ` <small>Puls ${m.pulse}</small>` : ''}</div></div>
-    <div class="prev-cat"><strong>${c.label}</strong><span>${reason(m.sys, m.dia)}${pn ? `. ${pn}` : ''}</span></div>
+    <div class="prev-cat"><strong>${dg.title}</strong><span>${reason(m.sys, m.dia)}${pn ? `. ${pn}` : ''}</span></div>
   </div>`;
 }
 
@@ -280,12 +281,12 @@ function viewTrend() {
   const pm = mean(list.filter((r) => partOfDay(r.ts) === 'pm'));
   const share = shareInTarget(list, target());
   const rows = [...list].sort((a, b) => b.ts.localeCompare(a.ts)).map((r) => {
-    const c = classify(r.sys, r.dia);
+    const dg = diagnosis(r.sys, r.dia);
     return `<li><button class="list-row" data-open="${r.id}">
-      <span class="dot" style="--c:${c.color}"></span>
-      <span class="lr-when">${fmtWhen(r.ts)}${r.irregular ? ' <span class="badge" title="Unregelmäßiger Herzschlag">UH</span>' : ''}</span>
-      <span class="num lr-val">${r.sys}/${r.dia}</span>
-      <span class="lr-pulse">${r.pulse ? 'Puls ' + r.pulse : ''}</span>
+      <span class="dot" style="--c:${dg.cat.color}" aria-label="Ampel ${AMPEL[dg.ampel]}"></span>
+      <span class="lr-main"><span class="num lr-val">${r.sys}/${r.dia}${r.pulse ? ` <small>Puls ${r.pulse}</small>` : ''}</span>
+      <span class="lr-dg" style="color:${dg.cat.color}">${dg.title}</span></span>
+      <span class="lr-when">${fmtWhen(r.ts).replace(' · ', '<br>')}${r.irregular ? ' <span class="badge" title="Unregelmäßiger Herzschlag">UH</span>' : ''}</span>
     </button></li>`;
   }).join('');
   return `<header class="page-head"><h1>Verlauf</h1></header>
@@ -296,13 +297,48 @@ function viewTrend() {
     ${chartSVG(list, { days: state.range, target: target() })}
     <div class="legend"><span><i class="lg-sys"></i>Oberwert</span><span><i class="lg-dia"></i>Unterwert</span><span><i class="lg-target"></i>Ziel ${target().sys}/${target().dia}</span></div>
   </section>
+  ${list.length ? viewAmpel(list) : ''}
   <div class="grid2">
     <section class="tile tint"><div class="eyebrow">Ø Zeitraum</div><div class="num tile-val">${m ? `${m.sys}/${m.dia}` : '–'}</div></section>
-    <section class="tile tint-a"><div class="eyebrow">Im Zielbereich</div><div class="num tile-val">${share == null ? '–' : share + ' %'}</div></section>
+    <section class="tile tint-a"><div class="eyebrow">Unter ${target().sys}/${target().dia}</div><div class="num tile-val">${share == null ? '–' : share + ' %'}</div></section>
     <section class="tile tint"><div class="eyebrow">Ø morgens</div><div class="num tile-val">${am ? `${am.sys}/${am.dia}` : '–'}</div></section>
     <section class="tile tint"><div class="eyebrow">Ø abends</div><div class="num tile-val">${pm ? `${pm.sys}/${pm.dia}` : '–'}</div></section>
   </div>
   <section class="card flush">${rows ? `<ul class="list">${rows}</ul>` : '<p class="pad muted">Keine Messungen in diesem Zeitraum.</p>'}</section>`;
+}
+
+const AMPEL_ORDER = [
+  ['green', 'Normal', 'var(--st-normal)'],
+  ['yellow', 'Erhöht', 'var(--st-elevated)'],
+  ['red', 'Hypertonie', 'var(--st-high)'],
+  ['blue', 'Niedrig', 'var(--st-low)'],
+];
+
+function viewAmpel(list) {
+  const d = distribution(list);
+  const shown = AMPEL_ORDER.filter(([k]) => d[k] > 0 || k !== 'blue');
+  const bar = AMPEL_ORDER.filter(([k]) => d[k] > 0).map(([k, , c]) => `<span style="flex:${d[k]};background:${c}"></span>`).join('');
+  const types = {};
+  for (const r of list) { const g = diagnosis(r.sys, r.dia); if (g.ampel === 'red') types[g.type] = (types[g.type] || 0) + 1; }
+  const typeLine = Object.entries(types).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t}: ${n}×`).join(' · ');
+  return `<section class="card ampel">
+    <div class="eyebrow">Ampel · ${d.n} Messungen</div>
+    <div class="ampel-bar" role="img" aria-label="${shown.map(([k, l]) => `${l} ${d[k]} Prozent`).join(', ')}">${bar}</div>
+    <div class="ampel-legend">${shown.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} <strong class="num">${d[k]} %</strong></span>`).join('')}</div>
+    ${typeLine ? `<p class="fine">${typeLine}</p>` : ''}
+    <details class="explain"><summary>So wird eingestuft</summary>
+      <table class="grades"><tbody>
+        <tr><td><span class="g"><i style="background:var(--st-normal)"></i>Normal</span></td><td class="num">unter 120 und unter 70</td></tr>
+        <tr><td><span class="g"><i style="background:var(--st-elevated)"></i>Erhöht</span></td><td class="num">120–134 oder 70–84</td></tr>
+        <tr><td><span class="g"><i style="background:var(--st-high)"></i>Hypertonie Grad 1</span></td><td class="num">ab 135 oder ab 85</td></tr>
+        <tr><td><span class="g"><i style="background:var(--st-high)"></i>Grad 2</span></td><td class="num">ab 160 oder ab 100</td></tr>
+        <tr><td><span class="g"><i style="background:var(--st-crisis)"></i>Grad 3</span></td><td class="num">ab 180 oder ab 110</td></tr>
+        <tr><td><span class="g"><i style="background:var(--st-low)"></i>Niedrig</span></td><td class="num">unter 90 oder unter 60 bei Oberwert unter 120</td></tr>
+      </tbody></table>
+      <p>„Isoliert systolisch“ heißt: nur der Oberwert liegt ab 135. „Isoliert diastolisch“ heißt: nur der Unterwert liegt ab 85. Der höhere Wert bestimmt den Grad.</p>
+      <p>Grenzen für Messungen zu Hause nach ESC-Leitlinie 2024. Sie liegen 5 mmHg unter den Praxiswerten (140/90). Die Grade stammen aus der ESH-Leitlinie 2023. Eine einzelne Messung ist keine Diagnose. Aussagekräftig ist das Mittel über mehrere Tage.</p>
+    </details>
+  </section>`;
 }
 
 function viewMore() {
@@ -360,11 +396,13 @@ function viewSheet() {
   if (s.type === 'detail') {
     const r = readings().find((x) => x.id === s.id);
     if (!r) return '';
-    const c = classify(r.sys, r.dia);
+    const dg = diagnosis(r.sys, r.dia);
+    const c = dg.cat;
     const pn = pulseNote(r.pulse);
     inner = `<h2>${fmtWhen(r.ts)}</h2>
       <div class="num big-dark" style="color:${c.color}">${r.sys}/${r.dia}</div>
-      <p>${pill(c)} ${reason(r.sys, r.dia)}</p>
+      <p class="dg-line"><span class="dot" style="--c:${c.color}"></span><strong style="color:${c.color}">${dg.title}</strong></p>
+      <p class="muted">${dg.detail}</p>
       <dl class="facts">
         ${r.pulse ? `<dt>Puls</dt><dd>${r.pulse}/min${pn ? ` (${pn})` : ''}</dd>` : ''}
         <dt>Pulsdruck</dt><dd>${pulsePressure(r.sys, r.dia)} mmHg</dd>
@@ -440,8 +478,8 @@ function buildReport(days) {
   const sysHigh = list.filter((r) => r.sys >= t.sys).length;
   const from = new Date(); from.setDate(from.getDate() - (days - 1));
   const rows = [...list].reverse().map((r) => {
-    const c = classify(r.sys, r.dia);
-    return `<tr><td>${fmtWhen(r.ts)}</td><td class="r">${r.sys}</td><td class="r">${r.dia}</td><td class="r">${r.pulse ?? ''}</td><td>${c.label}${r.irregular ? ', UH' : ''}</td><td>${escapeHTML([...(r.tags || []), ...(r.symptoms || []), r.note].filter(Boolean).join(', '))}</td></tr>`;
+    const dg = diagnosis(r.sys, r.dia);
+    return `<tr><td>${fmtWhen(r.ts)}</td><td class="r">${r.sys}</td><td class="r">${r.dia}</td><td class="r">${r.pulse ?? ''}</td><td><span class="rdot" style="background:${dg.cat.color}"></span>${dg.title}${r.irregular ? ', UH' : ''}</td><td>${escapeHTML([...(r.tags || []), ...(r.symptoms || []), r.note].filter(Boolean).join(', '))}</td></tr>`;
   }).join('');
   printRoot.innerHTML = `<article class="report">
     <header><h1>Blutdruck-Bericht</h1><p>Zeitraum ${fmtDate(from)} bis ${fmtDate(new Date())} · ${list.length} Messungen · Heimmessung</p></header>
@@ -455,7 +493,7 @@ function buildReport(days) {
     </tbody></table>
     <div class="report-chart">${chartSVG(list, { days, target: t, width: 680, height: 240 })}</div>
     <table class="readings"><thead><tr><th>Zeitpunkt</th><th class="r">Ober</th><th class="r">Unter</th><th class="r">Puls</th><th>Einstufung</th><th>Umstände, Notiz</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="fine">Einstufung nach ESC-Leitlinie 2024 mit Heimgrenzwerten (135/85). UH = Gerät zeigte unregelmäßigen Herzschlag. Erstellt mit „Mein Blutdruck“ ${VERSION}, einem persönlichen Tagebuch ohne Medizinprodukt-Zulassung.</p>
+    <p class="fine">Einstufung für Heimmessung nach ESC-Leitlinie 2024 (Hypertonie ab 135/85), Typ und Grad nach ESH-Leitlinie 2023 (Grad 2 ab 160/100, Grad 3 ab 180/110). UH = Gerät zeigte unregelmäßigen Herzschlag. Erstellt mit „Mein Blutdruck“ ${VERSION}, einem persönlichen Tagebuch ohne Medizinprodukt-Zulassung.</p>
   </article>`;
   window.print();
 }
@@ -509,7 +547,7 @@ async function saveDraft(form) {
   state.tab = 'home';
   const c = classify(r.sys, r.dia);
   render();
-  toast(`Gespeichert: ${r.sys}/${r.dia}, ${c.label}.`);
+  toast(`Gespeichert: ${r.sys}/${r.dia}, ${diagnosis(r.sys, r.dia).title}.`);
 }
 
 async function doImportCSV() {

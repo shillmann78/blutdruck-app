@@ -54,3 +54,18 @@ test('Hilfswerte', () => {
   assert.equal(partOfDay('2026-12-19T21:40'), 'pm');
   assert.equal(meanArterialPressure(120, 90), 100);
 });
+
+test('Ausführliche Einschätzung mit Ampel, Typ und Grad', async () => {
+  const { diagnosis, distribution } = await import('../js/bp.js');
+  assert.equal(diagnosis(127, 95).title, 'Isolierte diastolische Hypertonie Grad 1');
+  assert.equal(diagnosis(127, 95).ampel, 'red');
+  assert.equal(diagnosis(150, 80).title, 'Isolierte systolische Hypertonie Grad 1');
+  assert.equal(diagnosis(162, 92).title, 'Hypertonie Grad 2');
+  assert.equal(diagnosis(130, 101).title, 'Isolierte diastolische Hypertonie Grad 2');
+  assert.equal(diagnosis(185, 80).grade, 3);
+  assert.equal(diagnosis(125, 75).ampel, 'yellow');
+  assert.equal(diagnosis(115, 65).ampel, 'green');
+  assert.equal(diagnosis(88, 55).ampel, 'blue');
+  const d = distribution([{ sys: 115, dia: 65 }, { sys: 125, dia: 75 }, { sys: 127, dia: 95 }, { sys: 130, dia: 90 }]);
+  assert.deepEqual([d.green, d.yellow, d.red, d.blue], [25, 25, 50, 0]);
+});

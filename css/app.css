@@ -48,6 +48,7 @@ p { margin: 0; line-height: 1.5; }
 #app { height: 100%; }
 .shell { height: 100%; display: flex; flex-direction: column; }
 .content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(env(safe-area-inset-top) + 16px) 18px 28px; display: flex; flex-direction: column; gap: 14px; max-width: 640px; width: 100%; margin: 0 auto; }
+.content > * { flex-shrink: 0; }
 .page-head { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
 .logo-small { width: 36px; height: 36px; border-radius: 10px; background: var(--p); color: #fff; display: grid; place-items: center; flex: none; }
 .tabbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid var(--line); padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px); }
@@ -177,3 +178,22 @@ body.privacy #app { filter: blur(24px); }
   .fine { font-size: 8.5pt; color: #555; margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Ampel und ausführliche Einstufung */
+.lr-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lr-val small { font-family: var(--font); font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.lr-dg { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.list-row .lr-when { flex: none; text-align: right; font-size: 13px; line-height: 1.35; }
+.ampel { display: flex; flex-direction: column; gap: 10px; }
+.ampel-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--line); }
+.ampel-bar span { min-width: 4px; }
+.ampel-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; }
+.ampel-legend span, .grades .g { display: inline-flex; align-items: center; gap: 6px; }
+.ampel-legend i, .grades i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.explain summary { font-size: 14px; font-weight: 600; color: var(--p); min-height: 36px; display: flex; align-items: center; cursor: pointer; }
+.explain p { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 8px 0 0; }
+.grades { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.grades td { padding: 7px 0; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.grades td:last-child { text-align: right; color: var(--muted); }
+.dg-line { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 0; }
+.rdot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

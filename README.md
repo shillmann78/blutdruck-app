@@ -2,9 +2,9 @@
 
 Private, werbefreie Blutdruck-App als installierbare Web-App (PWA) für das iPhone.
 
-## Was die App kann (Version 1)
+## Was die App kann (Version 1.1)
 - Messung erfassen, einzeln oder als Messserie (Mittelwert wird gespeichert)
-- Einschätzung nach ESC 2024 für Heimmessung (Ziel 135/85), Ober- und Unterwert getrennt
+- Ampel-Einschätzung je Messung (grün, gelb, rot, blau) mit Typ und Grad, z. B. „Isolierte diastolische Hypertonie Grad 1“. Grenzen für Heimmessung nach ESC 2024, Grade nach ESH 2023
 - Verlauf als Diagramm, 7-Tage-Protokoll, Anteil im Ziel
 - Arztbericht als PDF (Drucken > Als PDF sichern)
 - Import der CSV aus der bisherigen App, Export als CSV

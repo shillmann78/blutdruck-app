@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: Die App-Dateien werden beim ersten Aufruf zwischengespeichert.
 // Gesundheitsdaten laufen nie über den Service Worker.
-const CACHE = 'blutdruck-v1.0.0';
+const CACHE = 'blutdruck-v1.1.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/bp.js', './js/csv.js', './js/crypto.js', './js/store.js', './js/chart.js',
